@@ -1,0 +1,111 @@
+# Equivalence checks of the leds module: the VHDL against the reference verilog.
+# Run with ./run.py, see verification/README.md in the repository root for the format.
+
+
+[filesets.ram2kdp]
+vhdl    = ["ram2kdp.vhdl"]
+verilog = ["ram2kdp.v"]
+
+[filesets.ram4kdp]
+vhdl    = ["ram4kpd.vhdl"]
+verilog = ["ram4kpd.v"]
+
+[filesets.graphicsController]
+vhdl    = ["graphicsController.vhdl"]
+verilog = ["graphicsController.v"]
+
+[filesets.textController]
+vhdl    = ["textController.vhdl"]
+verilog = ["textController.v"]
+
+[filesets.hdmi_720p]
+vhdl    = ["hdmi_720p.vhdl"]
+verilog = ["hdmi_720p.v"]
+
+[filesets.screens]
+vhdl    = ["screens.vhdl"]
+verilog = ["screens.v"]
+
+[filesets.charRom]
+vhdl    = ["charRom.vhdl"]
+verilog = ["../font/ami386__8x8.v"]
+
+[filesets.synchroFlop]
+vhdl    = ["../../support/vhdl/synchroFlop.vhdl"]
+verilog = ["../../support/verilog/synchroFlop.v"]
+
+[[test]]
+name  = "dualPortRam2k"
+use   = ["ram2kdp"]
+sat_cycles = 4
+reset = {}
+
+[[test]]
+name  = "dualPortRam4k"
+use   = ["ram4kdp"]
+sat_cycles = 4
+reset = {}
+
+[[test]]
+name  = "graphicsController"
+use   = ["graphicsController"]
+sat_cycles = 16
+reset = { RST_I = [1, 0] }
+
+[[test]]
+name  = "textController"
+use   = ["textController"]
+sat_cycles = 16
+reset = { reset = [1, 0] }
+[test.extensive.matrix]
+defaultSmallChars = [true, false]
+
+[[test]]
+name  = "charRom"
+use   = ["charRom"]
+sat_cycles = 4
+reset = {}
+
+# The Lattice OFS1P3IX output flipflops are vendor primitives, so they are blackboxed:
+# their Q outputs become shared free values and their D/CD/SCLK inputs become compared
+# outputs, proving the logic around them. The gold's generate-block instances are renamed
+# to the VHDL labels (Yosys names them <scope>.<instance> after 'rename -unescape', GHDL
+# joins generate scopes with '_').
+[[test]]
+name  = "hdmi_720p"
+use   = ["hdmi_720p"]
+sat_cycles = 16
+reset = { reset = [1, 0] }
+blackbox = ["verification/ofs1p3ix_blackbox.v"]
+blackbox_instances = [
+    "hsyncff", "vsyncff", "activeff", "clockff",
+    { vhdl = "redff0",   verilog = "genblk1_0__redff"   },
+    { vhdl = "greenff0", verilog = "genblk1_0__greenff" },
+    { vhdl = "blueff0",  verilog = "genblk1_0__blueff"  },
+    { vhdl = "redff1",   verilog = "genblk1_1__redff"   },
+    { vhdl = "greenff1", verilog = "genblk1_1__greenff" },
+    { vhdl = "blueff1",  verilog = "genblk1_1__blueff"  },
+    { vhdl = "redff2",   verilog = "genblk1_2__redff"   },
+    { vhdl = "greenff2", verilog = "genblk1_2__greenff" },
+    { vhdl = "blueff2",  verilog = "genblk1_2__blueff"  },
+    { vhdl = "redff3",   verilog = "genblk1_3__redff"   },
+    { vhdl = "greenff3", verilog = "genblk1_3__greenff" },
+    { vhdl = "blueff3",  verilog = "genblk1_3__blueff"  },
+    { vhdl = "redff4",   verilog = "genblk1_4__redff"   },
+    { vhdl = "greenff4", verilog = "genblk1_4__greenff" },
+    { vhdl = "blueff4",  verilog = "genblk1_4__blueff"  },
+]
+
+# The top level, fully instantiated: all the VHDL entities against all the Verilog modules.
+# The OFS1P3IX vendor flipflops get the same behavioural model on both sides: as blackboxes,
+# 'flatten' would leave a gold and a silver copy whose outputs are independent free values.
+[[test]]
+name  = "screens"
+use   = ["hdmi_720p", "textController", "ram4kdp", "ram2kdp", "graphicsController",
+         "synchroFlop", "charRom", "screens"]
+vhdl    = ["../verification/ofs1p3ix_model.vhdl"]
+verilog = ["../verification/ofs1p3ix_model.v"]
+sat_cycles = 16
+# Boolector dies in step 11 of this large miter; bitwuzla proves all 16 steps in about 15 minutes
+solver = "bitwuzla"
+reset = { RST_I = [1, 0] }

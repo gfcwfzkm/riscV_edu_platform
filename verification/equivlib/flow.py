@@ -331,7 +331,8 @@ def _netlist_instances(silver: Path, top: str) -> set[str]:
     """Return the names of the instances in the top-level module of GHDL's Verilog netlist."""
     # GHDL writes one instance per line as '  <module> <instance> (' and the top level last;
     # GHDL 7 puts a '(* src="<file>:<line>" *) ' attribute in front of the module name
-    text = silver.read_text()
+    # The leading newline also finds the top level when it is the first (and only) module
+    text = "\n" + silver.read_text()
     start = text.rfind(f"\nmodule {top}")
     return set(re.findall(r'^  (?:\(\* .*?\*\) )?\S+ (\S+) \($', text[start:], re.MULTILINE)) if start >= 0 else set()
 
